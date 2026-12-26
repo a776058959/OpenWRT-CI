@@ -179,6 +179,10 @@ jobs:
         run: |
           cd ./wrt/
 
+          if [[ "${WRT_CONFIG,,}" == "jdcloud_re-ss-01" ]]; then
+            grep -q '^src-git istore ' feeds.conf.default || echo 'src-git istore https://github.com/linkease/istore.git;main' >> feeds.conf.default
+          fi
+
           ./scripts/feeds update -a
           ./scripts/feeds install -a
 
@@ -200,6 +204,12 @@ jobs:
           fi
 
           $GITHUB_WORKSPACE/Scripts/Settings.sh
+
+          if [[ "${WRT_CONFIG,,}" == "jdcloud_re-ss-01" ]] && [ -d "$GITHUB_WORKSPACE/files" ]; then
+            mkdir -p ./files
+            cp -a "$GITHUB_WORKSPACE/files/." ./files/
+            chmod 0755 ./files/etc/uci-defaults/99-sgxwrt-usbwan ./files/etc/hotplug.d/net/99-sgxwrt-usbwan
+          fi
 
           make defconfig -j$(nproc) && make clean -j$(nproc)
 

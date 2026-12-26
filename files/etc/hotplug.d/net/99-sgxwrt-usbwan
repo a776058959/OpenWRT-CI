@@ -1,0 +1,28 @@
+#!/bin/sh
+# Plug-and-play USB Tethering Hotplug (99-sgxwrt-usbwan)
+# Binds network.usbwan to newly inserted USB network adapters
+# (Android RNDIS or 4G/5G USB dongles).
+
+[ "$SUBSYSTEM" = "net" ] || exit 0
+[ -n "$INTERFACE" ] || exit 0
+[ -n "$DEVPATH" ] || exit 0
+
+case "$DEVPATH" in
+	*usb*/*) ;;
+	*) exit 0 ;;
+esac
+
+case "$INTERFACE" in
+	lo|br-*|wlan*|ra*|apcli*|phy*|mon*|tailscale*|tun*) exit 0 ;;
+esac
+
+uci -q get network.usbwan >/dev/null 2>&1 || exit 0
+
+if [ "$ACTION" = "add" ]; then
+	cur_dev="$(uci -q get network.usbwan.device)"
+	if [ "$cur_dev" != "$INTERFACE" ]; then
+		uci -q set "network.usbwan.device=$INTERFACE"
+		uci -q commit network
+	fi
+	ifup usbwan >/dev/null 2>&1 &
+fi

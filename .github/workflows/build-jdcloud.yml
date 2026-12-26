@@ -28,7 +28,7 @@ jobs:
     uses: ./.github/workflows/WRT-CORE.yml
     with:
       WRT_CONFIG: ${{matrix.CONFIG}}
-      WRT_THEME: argon                       # 默认主题改为 Argon
+      WRT_THEME: maofan                      # 默认主题改为 Maofan
       WRT_NAME: SGXWRT
       WRT_SSID: OWRT
       WRT_WORD: 12345678

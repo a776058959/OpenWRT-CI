@@ -1,0 +1,40 @@
+#!/bin/sh
+# Plug-and-play USB Tethering WAN (usbwan) + anonymous USB storage auto-mount
+# Only activates when USB network modules are present.
+
+if ls /lib/modules/*/rndis_host.ko >/dev/null 2>&1 || ls /lib/modules/*/cdc_ether.ko >/dev/null 2>&1; then
+	if uci -q get network.wan >/dev/null 2>&1 && [ -z "$(uci -q get network.wan.metric)" ]; then
+		uci -q set network.wan.metric='10'
+	fi
+
+	if ! uci -q get network.usbwan >/dev/null 2>&1; then
+		uci -q batch <<-'EOF'
+			set network.usbwan=interface
+			set network.usbwan.proto='dhcp'
+			set network.usbwan.device='usb0'
+			set network.usbwan.metric='20'
+			set network.usbwan.peerdns='1'
+			commit network
+		EOF
+	fi
+
+	wan_zone_idx=0
+	while uci -q get "firewall.@zone[$wan_zone_idx]" >/dev/null 2>&1; do
+		if [ "$(uci -q get "firewall.@zone[$wan_zone_idx].name")" = "wan" ]; then
+			if ! uci -q get "firewall.@zone[$wan_zone_idx].network" | grep -qw "usbwan"; then
+				uci -q add_list "firewall.@zone[$wan_zone_idx].network=usbwan"
+				uci -q commit firewall
+			fi
+			break
+		fi
+		wan_zone_idx=$((wan_zone_idx + 1))
+	done
+
+	if uci -q get fstab.@global[0] >/dev/null 2>&1; then
+		uci -q set fstab.@global[0].anon_mount='1'
+		uci -q set fstab.@global[0].auto_mount='1'
+		uci -q commit fstab
+	fi
+fi
+
+exit 0

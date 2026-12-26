@@ -139,6 +139,42 @@ UPDATE_VERSION() {
 #UPDATE_VERSION "软件包名" "测试版，true，可选，默认为否"
 #UPDATE_VERSION "sing-box"
 
+# Maofan 核心生态（仅 JDCloud RE-SS-01：主题 + 仪表盘 + STUN + 网关 + 夸克 WebDAV + Tailscale 中文网页管理）
+if [[ "${WRT_CONFIG,,}" == "jdcloud_re-ss-01" ]]; then
+	TMP_MAOFAN=$(mktemp -d)
+	rm -rf ./package/maofan
+	mkdir -p ./package/maofan
+	git clone --depth=1 https://github.com/huladabang/luci-theme-maofan.git "$TMP_MAOFAN/theme"
+	cp -a "$TMP_MAOFAN/theme/packages/luci-theme-maofan" \
+	      "$TMP_MAOFAN/theme/packages/luci-app-maofan" \
+	      "$TMP_MAOFAN/theme/packages/maofan-data" \
+	      "$TMP_MAOFAN/theme/packages/maofan-stun" ./package/maofan/
+	git clone --depth=1 https://github.com/huladabang/luci-app-device-gateway.git "$TMP_MAOFAN/gateway"
+	cp -a "$TMP_MAOFAN/gateway" ./package/maofan/luci-app-device-gateway
+	git clone --depth=1 https://github.com/huladabang/openlist-quark-lite.git "$TMP_MAOFAN/quark"
+	cp -a "$TMP_MAOFAN/quark/quark-webdav-lite" ./package/maofan/
+	if [ -d ./feeds/luci/applications/luci-app-tailscale-community ]; then
+		[ -L ./package/feeds/luci/luci-app-tailscale-community ] || ./scripts/feeds install luci-app-tailscale-community
+	else
+		git clone --depth=1 --branch master https://github.com/Tokisaki-Galaxy/luci-app-tailscale-community.git "$TMP_MAOFAN/tailscale"
+		TS_EPOCH="$(git -C "$TMP_MAOFAN/tailscale" log -1 --format=%ct)"
+		TS_SHA="$(git -C "$TMP_MAOFAN/tailscale" rev-parse --short=7 HEAD)"
+		TS_VER="$(date -u -d "@${TS_EPOCH}" +'%Y.%m.%d')~${TS_SHA}"
+		cp -a "$TMP_MAOFAN/tailscale/luci-app-tailscale-community" ./package/maofan/
+		sed -i "/^LUCI_PKGARCH:=all/a PKG_VERSION:=${TS_VER}\nPKG_RELEASE:=1\nPKG_BUILD_DEPENDS:=luci-base/host" ./package/maofan/luci-app-tailscale-community/Makefile
+	fi
+	# VIKINGYFY fork 缺省 autosamba；补上并修掉 20-smb 在 eMMC 上的 hotplug 阻塞
+	if [ ! -d ./package/emortal/autosamba ]; then
+		mkdir -p ./package/emortal/autosamba/files
+		curl -fsSL "https://raw.githubusercontent.com/immortalwrt/immortalwrt/master/package/emortal/autosamba/Makefile" -o ./package/emortal/autosamba/Makefile
+		curl -fsSL "https://raw.githubusercontent.com/immortalwrt/immortalwrt/master/package/emortal/autosamba/files/20-smb" -o ./package/emortal/autosamba/files/20-smb
+		chmod 0755 ./package/emortal/autosamba/files/20-smb
+	fi
+	[ -f ./package/emortal/autosamba/files/20-smb ] && sed -i '/mmcblk\*);;/d; /^[[:space:]]*wait_for_init[[:space:]]*$/d' ./package/emortal/autosamba/files/20-smb || true
+
+	rm -rf "$TMP_MAOFAN"
+fi
+
 #引入私有扩展脚本
 if [ -f "$GITHUB_WORKSPACE/Scripts/PRIVATE.sh" ]; then
 	source "$GITHUB_WORKSPACE/Scripts/PRIVATE.sh"
