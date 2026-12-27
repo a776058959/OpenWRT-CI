@@ -166,8 +166,17 @@ if [[ "${WRT_CONFIG,,}" == "jdcloud_re-ss-01" ]]; then
 	# VIKINGYFY fork 缺省 autosamba；补上并修掉 20-smb 在 eMMC 上的 hotplug 阻塞
 	if [ ! -d ./package/emortal/autosamba ]; then
 		mkdir -p ./package/emortal/autosamba/files
-		curl -fsSL "https://raw.githubusercontent.com/immortalwrt/immortalwrt/master/package/emortal/autosamba/Makefile" -o ./package/emortal/autosamba/Makefile
-		curl -fsSL "https://raw.githubusercontent.com/immortalwrt/immortalwrt/master/package/emortal/autosamba/files/20-smb" -o ./package/emortal/autosamba/files/20-smb
+		fetch_autosamba() {
+			local url="$1" out="$2"
+			curl -fsSL --retry 5 --retry-delay 2 --retry-all-errors "$url" -o "$out" || \
+				curl -fsSL --retry 3 --retry-delay 2 "https://gh-proxy.com/$url" -o "$out"
+		}
+		AUTOSAMBA_BASE="https://raw.githubusercontent.com/immortalwrt/immortalwrt/master/package/emortal/autosamba"
+		fetch_autosamba "$AUTOSAMBA_BASE/Makefile" ./package/emortal/autosamba/Makefile
+		fetch_autosamba "$AUTOSAMBA_BASE/files/20-smb" ./package/emortal/autosamba/files/20-smb
+		[ -s ./package/emortal/autosamba/Makefile ] && [ -s ./package/emortal/autosamba/files/20-smb ] || {
+			echo "ERROR: failed to fetch autosamba package"; exit 1
+		}
 		chmod 0755 ./package/emortal/autosamba/files/20-smb
 	fi
 	[ -f ./package/emortal/autosamba/files/20-smb ] && sed -i '/mmcblk\*);;/d; /^[[:space:]]*wait_for_init[[:space:]]*$/d' ./package/emortal/autosamba/files/20-smb || true
