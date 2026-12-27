@@ -80,12 +80,16 @@ jobs:
         env:
           DEBIAN_FRONTEND: noninteractive
         run: |
+          # 禁止 apt maintainer 脚本在 CI 容器里重启服务（php8.5-fpm postinst 会因 dbus 未启动失败）
+          printf '#!/bin/sh\nexit 101\n' | sudo tee /usr/sbin/policy-rc.d >/dev/null
+          sudo chmod +x /usr/sbin/policy-rc.d
           sudo apt-get -yqq purge firefox
           sudo apt-get -yqq update
           sudo apt-get -yqq full-upgrade
           sudo apt-get -yqq autoremove --purge
           sudo apt-get -yqq autoclean
           sudo apt-get -yqq clean
+          sudo rm -f /usr/sbin/policy-rc.d
 
           sudo apt-get install -y --no-install-recommends \
             bc bison build-essential bzip2 ca-certificates ccache clang \
